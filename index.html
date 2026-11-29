@@ -100,7 +100,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 <body>
 <header role="button" tabindex="0" aria-label="トップ画面へ戻る" onclick="home()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();home()}">🎣 TACKLE NAVI</header>
 <main id="app"></main>
-<footer>TACKLE NAVI | Ver. 2.11</footer>
+<footer>TACKLE NAVI | Ver. 2.12</footer>
 <script>
 const app=document.getElementById('app');
 let planData={};
@@ -3428,7 +3428,7 @@ settings=function(){
     <button class="sub" type="button" onclick="restoreBackup25()">ファイルを確認して復元</button>`;
   app.appendChild(panel);
   app.querySelectorAll('p').forEach(el=>{
-    if(/^バージョン\s/.test(el.textContent.trim()))el.textContent='バージョン 2.11';
+    if(/^バージョン\s/.test(el.textContent.trim()))el.textContent='バージョン 2.12';
   });
 };
 async function restoreBackup25(){
@@ -3528,13 +3528,13 @@ const homeBefore29=home;
 home=function(){
   homeBefore29();
   const footer=document.querySelector('footer');
-  if(footer)footer.textContent='釣具なび（TACKLE NAVI） | Ver. 2.11';
+  if(footer)footer.textContent='釣具なび（TACKLE NAVI） | Ver. 2.12';
 };
 const settingsBefore29=settings;
 settings=function(){
   settingsBefore29();
   app.querySelectorAll('p').forEach(el=>{
-    if(/^バージョン\s/.test(el.textContent.trim()))el.textContent='バージョン 2.11';
+    if(/^バージョン\s/.test(el.textContent.trim()))el.textContent='バージョン 2.12';
   });
 };
 
@@ -3635,7 +3635,9 @@ async function accountInit(user){
    if(owner===user.uid){
     const base=localStorage.getItem('tn211-base-'+user.uid);
     if(base!==null&&!same(local,JSON.parse(base))&&!same(remoteData,JSON.parse(base))&&!same(local,remoteData)){
-     alert('端末とクラウドの両方に変更があります。自動上書きを防ぐため同期を停止しました。');ready=false;home();return;
+     // 競合時はログイン画面に戻さず、明示的な復旧選択を提示する。
+     show(`<section class="panel auth211"><h2>データの同期を確認</h2><p>端末とクラウドの両方に変更があります。どちらのデータを使うか選んでください。</p><p>選ばなかった側のデータも、操作前にバックアップします。</p><button class="primary" onclick="tn212.resolve('local')">端末のデータを使う</button><button class="sub auth-link" onclick="tn212.resolve('cloud')">クラウドのデータを使う</button><p id="auth211-error" role="alert"></p></section>`);
+     window.tn212Conflict={uid:user.uid,local,remoteData};booting=false;return;
     }
     if(base!==null&&!same(local,JSON.parse(base))&&same(remoteData,JSON.parse(base))){dirty=true}
     else if(!same(local,remoteData))saveLocal(remoteData);
@@ -3667,7 +3669,7 @@ window.home=function(){if(!current||booting){loginScreen();return}actualHome();a
 window.tn211={
  backAuth:()=>current?home():loginScreen(),
  emailForm,
- guest:async()=>{try{await signInAnonymously(auth)}catch(e){message(safeError(e))}},
+ guest:async()=>{try{if(auth.currentUser){await accountInit(auth.currentUser)}else await signInAnonymously(auth)}catch(e){message(safeError(e))}},
  google:async()=>{try{await signInWithPopup(auth,new GoogleAuthProvider())}catch(e){message(safeError(e))}},
  email:async mode=>{
   const mail=document.getElementById('auth211-mail')?.value.trim(),pass=document.getElementById('auth211-pass')?.value;
@@ -3687,6 +3689,27 @@ window.tn211={
   try{await signOut(auth);ready=false;current=null;loginScreen()}catch(e){message(safeError(e))}
  }
 };
+window.tn212={resolve:async choice=>{
+ const conflict=window.tn212Conflict;
+ if(!conflict||!auth.currentUser||auth.currentUser.uid!==conflict.uid){message('ログイン状態が変わりました。再読み込みしてください。');return}
+ const buttons=document.querySelectorAll('.auth211 button');buttons.forEach(b=>b.disabled=true);
+ try{
+  // 既存のアプリ内バックアップを先に保存する。
+  backup();
+  if(choice==='cloud'){
+   saveLocal(conflict.remoteData);
+   localStorage.setItem('tn211-base-'+conflict.uid,JSON.stringify(conflict.remoteData));
+   dirty=false;
+  }else{
+   // 競合元を基準に明示的なローカル優先の同期を許可する。
+   localStorage.setItem('tn211-base-'+conflict.uid,JSON.stringify(conflict.remoteData));
+   dirty=true;
+  }
+  saveOwner(conflict.uid);current=auth.currentUser;ready=true;booting=false;
+  window.tn212Conflict=null;home();
+  if(dirty)await sync();else setStatus('クラウドと同期済み');
+ }catch(e){message(safeError(e));buttons.forEach(b=>b.disabled=false)}
+}};
 try{await setPersistence(auth,browserLocalPersistence);onAuthStateChanged(auth,u=>{if(u){if(!ready||current?.uid!==u.uid)accountInit(u)}else{booting=false;loginScreen()}})}
 catch(e){show('<div class="panel"><h2>ログイン機能を起動できません</h2><p>通信状況を確認して再読み込みしてください。端末内のデータは削除していません。</p></div>');console.error(e)}
 </script>
