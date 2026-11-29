@@ -4050,7 +4050,7 @@ const settingsBefore2135=settings;
 settings=function(){settingsBefore2135();app.querySelectorAll('p').forEach(el=>{if(/^バージョン\s/.test(el.textContent.trim()))el.textContent='バージョン 2.13.5';});};
 
 
-/* Ver.2.13.6: モバイル操作・アクセシビリティ・通信状態の表示。保存データや認証処理は変更しない。 */
+/* Ver.2.13.7: モバイル操作・アクセシビリティ・通信状態の表示。保存データや認証処理は変更しない。 */
 const showBefore2136=show;
 show=function(html){
  showBefore2136(html);
@@ -4107,16 +4107,17 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 </style>
 <style id="auth211-style">
 .auth211{max-width:440px;margin:18px auto}.auth211 h2{text-align:center;color:#075b99}.auth211 button{width:100%;margin:7px 0}.auth211 .auth-link{background:white;border:1px solid #cfe1ee;color:#075b99}.auth211 .auth-note{font-size:13px;color:#526d80}.auth211 .auth-error{color:#a52121;white-space:pre-wrap}.auth211 input{width:100%;box-sizing:border-box;margin:6px 0 12px}.auth211 label{display:block;font-weight:600}.auth211-status{font-size:12px;color:#526d80;margin:6px 0}.auth211-account{margin-top:12px;padding:12px;background:white;border-radius:12px;border:1px solid #cfe1ee}
+.tn-danger2137{color:#9e2020!important;border:1px solid #c96c6c!important;background:#fff5f5!important}
 </style>
 <script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js';
-import {getAuth,onAuthStateChanged,setPersistence,browserLocalPersistence,signInAnonymously,GoogleAuthProvider,signInWithPopup,createUserWithEmailAndPassword,signInWithEmailAndPassword,EmailAuthProvider,linkWithCredential,linkWithPopup,signOut} from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js';
-import {getFirestore,doc,getDoc,setDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js';
+import {getAuth,onAuthStateChanged,setPersistence,browserLocalPersistence,signInAnonymously,GoogleAuthProvider,signInWithPopup,createUserWithEmailAndPassword,signInWithEmailAndPassword,EmailAuthProvider,linkWithCredential,linkWithPopup,signOut,sendPasswordResetEmail,reauthenticateWithCredential,reauthenticateWithPopup,deleteUser} from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js';
+import {getFirestore,doc,getDoc,setDoc,deleteDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js';
 const cfg={apiKey:'AIzaSyBamo0OFJvpmq4JobvXCmVzqvMq39zvKi4',authDomain:'tackle-navi.firebaseapp.com',projectId:'tackle-navi',storageBucket:'tackle-navi.firebasestorage.app',messagingSenderId:'924527751065',appId:'1:924527751065:web:79f00b07618052c9ec6d08'};
 const keys=['tackle','plans','catches','tackleSets'];
 const firebase=initializeApp(cfg), auth=getAuth(firebase), store=getFirestore(firebase);
 const originalWrite=window.write;
-let ready=false, current=null, dirty=false, syncing=false, timer=null, booting=true, status='';
+let ready=false, current=null, dirty=false, syncing=false, timer=null, booting=true, status='', deleting=false;
 const userDoc=uid=>doc(store,'users',uid,'private','appData');
 const snapshot=()=>Object.fromEntries(keys.map(k=>[k,read(k)]));
 const hasData=d=>keys.some(k=>Array.isArray(d?.[k])&&d[k].length);
@@ -4128,7 +4129,11 @@ const safeError=e=>({
  'auth/credential-already-in-use':'既存アカウントです。データ保護のため自動統合は行いません。',
  'auth/weak-password':'パスワードの条件を満たしていません。',
  'auth/invalid-credential':'メールアドレスまたはパスワードを確認してください。',
- 'auth/network-request-failed':'通信できません。接続を確認してください。'
+ 'auth/network-request-failed':'通信できません。接続を確認してください。',
+ 'auth/too-many-requests':'試行回数が多すぎます。しばらく待ってからお試しください。',
+ 'auth/requires-recent-login':'安全のため再認証が必要です。もう一度操作してください。',
+ 'auth/user-mismatch':'ログイン中のアカウントと異なります。',
+ 'auth/user-not-found':'登録済みの場合は、パスワード再設定メールが送信されます。'
 })[e?.code]||('処理に失敗しました。'+(e?.code||e?.message||''));
 function message(t){let el=document.getElementById('auth211-error');if(el)el.textContent=t;else alert(t)}
 function localOwner(){return localStorage.getItem('tn211-owner')}
@@ -4139,11 +4144,11 @@ function saveLocal(data){
  catch(e){keys.forEach(k=>{try{if(previous[k]===null)localStorage.removeItem(k);else localStorage.setItem(k,previous[k])}catch(_){}});throw e}
 }
 function setStatus(t){status=t;let el=document.getElementById('auth211-sync');if(el)el.textContent=t}
-function schedule(){dirty=true;if(!ready||!current)return;clearTimeout(timer);timer=setTimeout(sync,900)}
+function schedule(){if(deleting)return;dirty=true;if(!ready||!current)return;clearTimeout(timer);timer=setTimeout(sync,900)}
 window.tn211Changed=schedule;
 window.write=function(k,v){const ok=originalWrite(k,v);if(ok&&keys.includes(k))schedule();return ok};
 async function sync(){
- if(syncing||!ready||!current||!dirty)return;
+ if(deleting||syncing||!ready||!current||!dirty)return;
  syncing=true;dirty=false;const uid=current.uid, data=snapshot();
  try{
   // 複数端末の同時変更は上書きしない。サーバー上の版を毎回照合する。
@@ -4168,6 +4173,7 @@ function loginScreen(){
  <button class="primary" onclick="tn211.google()">Googleでログイン</button>
  <button class="sub auth-link" onclick="tn211.emailForm()">メールアドレスで登録・ログイン</button>
  <button class="sub auth-link" onclick="tn211.guest()">ゲストとして始める</button>
+ <button class="sub auth-link" onclick="tn2137.resetForm()">パスワードを忘れた方</button>
  <p class="auth-note">ゲストのデータもクラウドに保存します。ただし、端末のデータを消すとゲストアカウントを復元できない場合があります。</p>
  <p class="auth-error" id="auth211-error" role="alert"></p></section>`)
 }
@@ -4224,7 +4230,11 @@ function accountPanel(){
  const div=document.createElement('div');div.className='auth211-account';
  div.innerHTML=`<strong>アカウント</strong><p>${current.isAnonymous?'ゲスト利用中':esc(current.email||'Googleアカウント')}</p><p id="auth211-sync" class="auth211-status">${esc(status)}</p>
  ${current.isAnonymous?`<button class="sub" onclick="tn211.linkGoogle()">Googleアカウントに引き継ぐ</button><button class="sub" onclick="tn211.emailForm(true)">メールアドレスで会員登録</button>`:''}
- <button class="sub" onclick="tn211.logout()">ログアウト</button>`;
+ <button class="sub" onclick="tn2137.backupNow()">データをバックアップ</button>
+ <button class="sub" onclick="tn2137.retrySync()">クラウド同期を確認</button>
+ ${current.email&&!current.isAnonymous?`<button class="sub" onclick="tn2137.resetCurrent()">パスワード再設定メールを送る</button>`:''}
+ <button class="sub" onclick="tn211.logout()">ログアウト</button>
+ <button class="sub tn-danger2137" onclick="tn2137.deleteForm()">アカウントを削除</button>`;
  app.appendChild(div)
 }
 const actualHome=window.home;
@@ -4273,6 +4283,49 @@ window.tn212={resolve:async choice=>{
   if(dirty)await sync();else setStatus('クラウドと同期済み');
  }catch(e){message(safeError(e));buttons.forEach(b=>b.disabled=false)}
 }};
+
+/* Ver.2.13.7: account recovery, deletion and manual sync controls. */
+window.tn2137={
+ resetForm:()=>show(`<section class="panel auth211"><button class="back" onclick="tn211.backAuth()">← 戻る</button><h2>パスワードの再設定</h2><p>メールアドレスで登録した方に再設定用メールを送信します。Googleログインの場合はGoogle側で管理してください。</p><label>登録メールアドレス<input id="reset2137-mail" type="email" autocomplete="email"></label><button class="primary" onclick="tn2137.sendReset()">再設定メールを送る</button><p id="auth211-error" role="status"></p></section>`),
+ sendReset:async()=>{const mail=document.getElementById('reset2137-mail')?.value.trim();if(!mail){message('メールアドレスを入力してください。');return}try{await sendPasswordResetEmail(auth,mail);message('登録状況にかかわらず、該当アカウントがあれば再設定メールが届きます。迷惑メールも確認してください。')}catch(e){message(safeError(e))}},
+ resetCurrent:async()=>{if(!current?.email)return; if(!confirm('登録メールアドレスにパスワード再設定メールを送信しますか？'))return;try{await sendPasswordResetEmail(auth,current.email);alert('再設定メールを送信しました。Googleアカウントで登録した場合はGoogle側で管理してください。')}catch(e){alert(safeError(e))}},
+ backupNow:()=>{try{backup()}catch(e){alert('バックアップに失敗しました。'+(e?.message||''))}},
+ retrySync:async()=>{if(!current||!ready){alert('同期が停止しています。先にバックアップを保存し、再読み込みして競合を確認してください。');return}if(syncing){alert('同期処理中です。');return}if(!navigator.onLine){alert('オフラインです。接続後にお試しください。');return}if(!dirty){setStatus('同期状態を確認しています…');try{const remote=await getDoc(userDoc(current.uid));const base=localStorage.getItem('tn211-base-'+current.uid);if(remote.exists()&&base!==null&&!same(remote.data().data,JSON.parse(base))){ready=false;setStatus('別端末の変更を検出：同期停止');alert('別端末の変更があります。バックアップを保存してから再読み込みしてください。');return}setStatus('クラウドと同期済み')}catch(e){setStatus('同期状態を確認できませんでした。');alert(safeError(e))}}else await sync()},
+ deleteForm:()=>{if(!current)return;const guest=current.isAnonymous;const providers=current.providerData.map(p=>p.providerId);const needsPassword=!guest&&providers.includes('password');show(`<section class="panel auth211"><button class="back" onclick="home()">← 戻る</button><h2>アカウントの削除</h2><p class="auth-error"><strong>この操作は取り消せません。</strong>クラウドに保存した釣具・釣行・釣果データとログインアカウントを削除します。</p><p>必要なデータは先にバックアップしてください。削除後、同じアカウントで復元することはできません。</p><button class="sub" onclick="tn2137.backupNow()">削除前にバックアップ</button>${needsPassword?'<label>本人確認のパスワード<input id="delete2137-pass" type="password" autocomplete="current-password"></label>':guest?'<p>ゲストアカウントを削除します。</p>':'<p>Googleの再認証画面が表示される場合があります。</p>'}<label>確認のため「削除する」と入力<input id="delete2137-confirm" autocomplete="off"></label><button class="sub tn-danger2137" onclick="tn2137.confirmDelete()">アカウントとクラウドデータを削除する</button><p id="auth211-error" role="alert"></p></section>`);},
+ confirmDelete:async()=>{
+  const u=auth.currentUser;
+  if(!u||!current||u.uid!==current.uid){message('ログイン状態が変わりました。再読み込みしてください。');return}
+  if(document.getElementById('delete2137-confirm')?.value.trim()!=='削除する'){message('確認欄に「削除する」と入力してください。');return}
+  if(dirty||syncing){message('未同期の変更があります。先にバックアップを保存して同期を確認してください。');return}
+  if(!navigator.onLine){message('オンラインで操作してください。');return}
+  if(!confirm('最終確認：アカウントとクラウドデータを完全に削除します。よろしいですか？'))return;
+  const buttons=document.querySelectorAll('.auth211 button');buttons.forEach(b=>b.disabled=true);
+  try{
+   const providers=u.providerData.map(p=>p.providerId);
+   if(!u.isAnonymous&&providers.includes('password')){
+    const pass=document.getElementById('delete2137-pass')?.value;
+    if(!pass)throw Error('本人確認のパスワードを入力してください。');
+    await reauthenticateWithCredential(u,EmailAuthProvider.credential(u.email,pass));
+   }else if(!u.isAnonymous){await reauthenticateWithPopup(u,new GoogleAuthProvider())}
+   // Re-check the remote version before deletion; never erase unreviewed other-device changes.
+   const ref=userDoc(u.uid),remote=await getDoc(ref),base=localStorage.getItem('tn211-base-'+u.uid);
+   if(remote.exists()&&(base===null||!same(remote.data().data,JSON.parse(base))))throw Error('別端末で更新されたデータがあります。削除を中止しました。再読み込みして確認してください。');
+   deleting=true;clearTimeout(timer);
+   const saved=remote.exists()?remote.data():null;
+   if(saved)await deleteDoc(ref);
+   try{await deleteUser(u)}catch(e){
+    // Authentication deletion failed: restore Firestore data if still signed in.
+    if(saved&&auth.currentUser?.uid===u.uid){try{await setDoc(ref,saved)}catch(restoreError){console.error('Account deletion rollback failed',restoreError);throw Error('認証の削除に失敗し、クラウドデータの復旧も確認できません。端末データは保持しています。サポートに連絡してください。')}}
+    throw e;
+   }
+   for(const k of keys)localStorage.removeItem(k);
+   localStorage.removeItem('tn211-owner');localStorage.removeItem('tn211-base-'+u.uid);
+   ready=false;current=null;dirty=false;deleting=false;
+   alert('アカウントとクラウドデータを削除しました。端末内の登録データも消去しました。');loginScreen();
+  }catch(e){deleting=false;message(safeError(e));buttons.forEach(b=>b.disabled=false)}
+ }
+};
+
 try{await setPersistence(auth,browserLocalPersistence);onAuthStateChanged(auth,u=>{if(u){if(!ready||current?.uid!==u.uid)accountInit(u)}else{booting=false;loginScreen()}})}
 catch(e){show('<div class="panel"><h2>ログイン機能を起動できません</h2><p>通信状況を確認して再読み込みしてください。端末内のデータは削除していません。</p></div>');console.error(e)}
 </script>
