@@ -96,11 +96,18 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .tackle-chip28.active{background:#075b99;color:white;border-color:#075b99}
 .tackle-count28{font-size:13px;color:#57748a;margin:12px 0 0}
 </style>
+<style id="home213-style">
+.home-actions213{display:grid;gap:12px;margin-bottom:22px}
+.home-actions213 .plan-cta27{margin:0;min-height:86px;font-size:clamp(18px,5vw,23px);padding:15px 12px}
+.fish-list213{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.fish-list213 .fish-item213{margin:0;text-align:left;min-width:0;overflow-wrap:anywhere}
+.fish-item213[hidden]{display:none}
+</style>
 </head>
 <body>
 <header role="button" tabindex="0" aria-label="トップ画面へ戻る" onclick="home()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();home()}">🎣 TACKLE NAVI</header>
 <main id="app"></main>
-<footer>TACKLE NAVI | Ver. 2.12</footer>
+<footer>TACKLE NAVI | Ver. 2.13</footer>
 <script>
 const app=document.getElementById('app');
 let planData={};
@@ -202,7 +209,11 @@ show(`
 <div class="home-metric27"><span class="metric-label27">登録タックル</span><span class="metric-value27">${read('tackle').filter(t=>t.category!=='仕掛け').length}<small>件</small></span></div>
 <div class="home-metric27"><span class="metric-label27">釣行プラン</span><span class="metric-value27">${read('plans').length}<small>件</small></span></div>
 </div>
-<button class="primary plan-cta27" onclick="start()">🎣 釣りを計画する<span class="plan-cta-hint27">魚と釣り方からプランを作成</span></button>
+<div class="home-actions213" aria-label="釣りのメニュー">
+<button class="primary plan-cta27" onclick="start()">🎣 釣り具を調べる<span class="plan-cta-hint27">魚種・釣り方・釣り場からタックルを調べる</span></button>
+<button class="primary plan-cta27" onclick="fishBrowse213()">🐟 魚を探す<span class="plan-cta-hint27">魚の名前・釣り方・釣り場を調べる</span></button>
+<button class="primary plan-cta27" onclick="savedPlans()">📅 釣行を計画する<span class="plan-cta-hint27">新しい計画の作成・保存した計画の管理</span></button>
+</div>
 <div class="menu">
 <button class="tile" onclick="tackle()"><span>🎒</span>マイタックル</button>
 <button class="tile" onclick="savedPlans()"><span>📅</span>マイ釣行プラン</button>
@@ -3428,7 +3439,7 @@ settings=function(){
     <button class="sub" type="button" onclick="restoreBackup25()">ファイルを確認して復元</button>`;
   app.appendChild(panel);
   app.querySelectorAll('p').forEach(el=>{
-    if(/^バージョン\s/.test(el.textContent.trim()))el.textContent='バージョン 2.12';
+    if(/^バージョン\s/.test(el.textContent.trim()))el.textContent='バージョン 2.13';
   });
 };
 async function restoreBackup25(){
@@ -3528,15 +3539,68 @@ const homeBefore29=home;
 home=function(){
   homeBefore29();
   const footer=document.querySelector('footer');
-  if(footer)footer.textContent='釣具なび（TACKLE NAVI） | Ver. 2.12';
+  if(footer)footer.textContent='釣具なび（TACKLE NAVI） | Ver. 2.13';
 };
 const settingsBefore29=settings;
 settings=function(){
   settingsBefore29();
   app.querySelectorAll('p').forEach(el=>{
-    if(/^バージョン\s/.test(el.textContent.trim()))el.textContent='バージョン 2.12';
+    if(/^バージョン\s/.test(el.textContent.trim()))el.textContent='バージョン 2.13';
   });
 };
+
+
+/* Ver.2.13: 3つのホームメニューと魚名の五十音順。既存の保存処理は変更しない。 */
+const fishCollator213=new Intl.Collator('ja-JP',{usage:'sort',sensitivity:'base',numeric:true});
+function fishSort213(names){return [...names].sort((a,b)=>fishCollator213.compare(a,b));}
+const fishGroupBase213=fishGroup18;
+fishGroup18=function(group){
+ const items=fishSort213(Object.keys(db).filter(f=>groups18[f]===group&&(planData.type==='海釣り'?!freshwater.includes(f):freshwater.includes(f))));
+ show(back('fishScreen')+step(1)+'<h2>'+esc(group)+'</h2>'+choices(items,'method','🐟'));
+};
+const catchBefore213=catchForm;
+catchForm=function(...args){
+ catchBefore213(...args);
+ const input=document.getElementById('fish');
+ if(!input)return;
+ const select=input.previousElementSibling;
+ if(!select||select.tagName!=='SELECT')return;
+ const custom=select.querySelector('option[value="__custom14__"]');
+ const entries=Array.from(select.options).filter(o=>o!==custom&&o.value!==''&&o.textContent!=='不明・未設定');
+ const chosen=select.value;
+ entries.sort((a,b)=>fishCollator213.compare(a.value,b.value));
+ for(const o of entries)select.insertBefore(o,custom||null);
+ select.value=chosen;
+};
+function fishBrowse213(){
+ const names=fishSort213(Object.keys(db));
+ show(back()+'<h2>🐟 魚を探す</h2><p>魚名は五十音順です。魚を選ぶと、登録されている釣り方や釣り場を確認できます。</p>'+ 
+ '<label>魚の名前で検索<input id="fishQuery213" type="search" placeholder="例：アジ、シーバス" oninput="filterFish213()"></label>'+
+ '<div id="fishList213" class="fish-list213">'+names.map(name=>'<button class="sub fish-item213" data-name="'+esc(name)+'" onclick="fishDetail213(this.dataset.name)">🐟 '+esc(name)+'</button>').join('')+'</div><p id="fishEmpty213" hidden>該当する魚がありません。</p>');
+}
+function filterFish213(){
+ const q=(document.getElementById('fishQuery213')?.value||'').trim().normalize('NFKC').toLocaleLowerCase('ja-JP');
+ let n=0;
+ app.querySelectorAll('.fish-item213').forEach(el=>{const match=el.dataset.name.normalize('NFKC').toLocaleLowerCase('ja-JP').includes(q);el.hidden=!match;if(match)n++});
+ document.getElementById('fishEmpty213').hidden=n!==0;
+}
+function fishDetail213(name){
+ if(!Object.prototype.hasOwnProperty.call(db,name))return fishBrowse213();
+ const methodsForFish=db[name]||[];
+ const entries=methodsForFish.map(m=>({m,c:catalog18[name+'|'+m]}));
+ const places=[...new Set(entries.flatMap(e=>e.c?.places||[]))];
+ show(back('fishBrowse213')+'<h2>🐟 '+esc(name)+'</h2>'+
+ '<div class="panel"><h3>釣り方</h3><p>'+methodsForFish.map(esc).join('・')+'</p>'+
+ (places.length?'<h3>釣り場の例</h3><p>'+places.map(esc).join('・')+'</p>':'<p>釣り場の個別データは未登録です。</p>')+
+ '<p><small>掲載情報は一般的な参考例です。釣り場のルールや季節・条件を確認してください。</small></p></div>'+
+ '<button class="primary" onclick="fishToTackle213('+JSON.stringify(name).replace(/"/g,'&quot;')+')">この魚の釣り具を調べる</button>'+
+ '<button class="sub" onclick="foodOpen21('+JSON.stringify(name).replace(/"/g,'&quot;')+',fishBrowse213)">捌き方・料理を調べる</button>');
+}
+function fishToTackle213(name){
+ if(!Object.prototype.hasOwnProperty.call(db,name))return fishBrowse213();
+ planData={type:freshwater.includes(name)?'川・湖釣り':'海釣り',fish:name};
+ methodScreen();
+}
 
 // Firebaseの認証状態が確認できるまでは既存データを表示しない。
 show('<div class="panel"><h2>🎣 釣具なび</h2><p>ログイン状態を確認しています…</p></div>');
