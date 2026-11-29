@@ -110,7 +110,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 <main id="app" tabindex="-1"></main>
 <div id="net2136" role="status" aria-live="polite" hidden></div>
 <button id="top2136" type="button" aria-label="ページの先頭に戻る" title="ページの先頭に戻る" hidden>↑</button>
-<footer>釣具なび（TACKLE NAVI） | Ver. 2.13.6</footer>
+<footer>釣具なび（TACKLE NAVI） | Ver. 2.13.7.1</footer>
 <script>
 const app=document.getElementById('app');
 let planData={};
@@ -4084,9 +4084,9 @@ show=function(html){
  harden();
 })();
 const homeBefore2136=home;
-home=function(){homeBefore2136();const f=document.querySelector('footer');if(f)f.textContent='釣具なび（TACKLE NAVI） | Ver. 2.13.6';};
+home=function(){homeBefore2136();const f=document.querySelector('footer');if(f)f.textContent='釣具なび（TACKLE NAVI） | Ver. 2.13.7.1';};
 const settingsBefore2136=settings;
-settings=function(){settingsBefore2136();app.querySelectorAll('p').forEach(el=>{if(/^バージョン\s/.test(el.textContent.trim()))el.textContent='バージョン 2.13.6';});};
+settings=function(){settingsBefore2136();app.querySelectorAll('p').forEach(el=>{if(/^バージョン\s/.test(el.textContent.trim()))el.textContent='バージョン 2.13.7.1';});};
 
 </script>
 
@@ -4291,11 +4291,11 @@ window.tn2137={
  resetCurrent:async()=>{if(!current?.email)return; if(!confirm('登録メールアドレスにパスワード再設定メールを送信しますか？'))return;try{await sendPasswordResetEmail(auth,current.email);alert('再設定メールを送信しました。Googleアカウントで登録した場合はGoogle側で管理してください。')}catch(e){alert(safeError(e))}},
  backupNow:()=>{try{backup()}catch(e){alert('バックアップに失敗しました。'+(e?.message||''))}},
  retrySync:async()=>{if(!current||!ready){alert('同期が停止しています。先にバックアップを保存し、再読み込みして競合を確認してください。');return}if(syncing){alert('同期処理中です。');return}if(!navigator.onLine){alert('オフラインです。接続後にお試しください。');return}if(!dirty){setStatus('同期状態を確認しています…');try{const remote=await getDoc(userDoc(current.uid));const base=localStorage.getItem('tn211-base-'+current.uid);if(remote.exists()&&base!==null&&!same(remote.data().data,JSON.parse(base))){ready=false;setStatus('別端末の変更を検出：同期停止');alert('別端末の変更があります。バックアップを保存してから再読み込みしてください。');return}setStatus('クラウドと同期済み')}catch(e){setStatus('同期状態を確認できませんでした。');alert(safeError(e))}}else await sync()},
- deleteForm:()=>{if(!current)return;const guest=current.isAnonymous;const providers=current.providerData.map(p=>p.providerId);const needsPassword=!guest&&providers.includes('password');show(`<section class="panel auth211"><button class="back" onclick="home()">← 戻る</button><h2>アカウントの削除</h2><p class="auth-error"><strong>この操作は取り消せません。</strong>クラウドに保存した釣具・釣行・釣果データとログインアカウントを削除します。</p><p>必要なデータは先にバックアップしてください。削除後、同じアカウントで復元することはできません。</p><button class="sub" onclick="tn2137.backupNow()">削除前にバックアップ</button>${needsPassword?'<label>本人確認のパスワード<input id="delete2137-pass" type="password" autocomplete="current-password"></label>':guest?'<p>ゲストアカウントを削除します。</p>':'<p>Googleの再認証画面が表示される場合があります。</p>'}<label>確認のため「削除する」と入力<input id="delete2137-confirm" autocomplete="off"></label><button class="sub tn-danger2137" onclick="tn2137.confirmDelete()">アカウントとクラウドデータを削除する</button><p id="auth211-error" role="alert"></p></section>`);},
+ deleteForm:()=>{if(!current)return;const guest=current.isAnonymous;const providers=current.providerData.map(p=>p.providerId);const needsPassword=!guest&&providers.includes('password');show(`<section class="panel auth211"><button class="back" onclick="home()">← 戻る</button><h2>アカウントの削除</h2><p class="auth-error"><strong>この操作は取り消せません。</strong>クラウドに保存した釣具・釣行・釣果データとログインアカウントを削除します。</p><p>必要なデータは先にバックアップしてください。削除後、同じアカウントで復元することはできません。</p><button class="sub" onclick="tn2137.backupNow()">削除前にバックアップ</button>${needsPassword?'<label>本人確認のパスワード<input id="delete2137-pass" type="password" autocomplete="current-password"></label>':guest?'<p>ゲストアカウントを削除します。</p>':'<p>Googleの再認証画面が表示される場合があります。</p>'}<label style="display:flex;align-items:flex-start;gap:10px;margin:16px 0;cursor:pointer"><input id="delete2137-confirm" type="checkbox" style="width:20px;height:20px;flex:0 0 20px;margin-top:2px" onchange="document.getElementById('delete2137-submit').disabled=!this.checked"><span>アカウントと登録データが削除されることを理解しました。</span></label><button id="delete2137-submit" class="sub tn-danger2137" onclick="tn2137.confirmDelete()" disabled>アカウントとクラウドデータを削除する</button><p id="auth211-error" role="alert"></p></section>`);},
  confirmDelete:async()=>{
   const u=auth.currentUser;
   if(!u||!current||u.uid!==current.uid){message('ログイン状態が変わりました。再読み込みしてください。');return}
-  if(document.getElementById('delete2137-confirm')?.value.trim()!=='削除する'){message('確認欄に「削除する」と入力してください。');return}
+  if(!document.getElementById('delete2137-confirm')?.checked){message('削除内容を確認してチェックを入れてください。');return}
   if(dirty||syncing){message('未同期の変更があります。先にバックアップを保存して同期を確認してください。');return}
   if(!navigator.onLine){message('オンラインで操作してください。');return}
   if(!confirm('最終確認：アカウントとクラウドデータを完全に削除します。よろしいですか？'))return;
