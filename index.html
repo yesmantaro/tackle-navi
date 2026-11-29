@@ -3778,6 +3778,125 @@ home=function(){fishMethodQuery2133='';homeBefore2133();};
 // Firebaseの認証状態が確認できるまでは既存データを表示しない。
 show('<div class="panel"><h2>🎣 釣具なび</h2><p>ログイン状態を確認しています…</p></div>');
 if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(e=>console.warn('PWA cache unavailable',e)));}
+
+/* Ver.2.13.4: kana-aware fish search, simple method selection, and expanded fishing guides.
+   No modifications to stored user data, auth, or cloud synchronization. */
+function kanaKey2134(v){
+ return String(v??'').normalize('NFKC').toLocaleLowerCase('ja-JP')
+  .replace(/[ぁ-ゖ]/g,ch=>String.fromCharCode(ch.charCodeAt(0)+0x60))
+  .replace(/[\s・･ー‐‑–—\-]/g,'');
+}
+const fishAliases2134={
+ 'シーバス':['スズキ','鱸'], 'マダイ':['真鯛','タイ','鯛'], 'クロダイ':['黒鯛','チヌ'],
+ 'アジ':['鯵'], 'サバ':['鯖'], 'ブリ':['鰤'], 'ヒラメ':['鮃','平目'],
+ 'カサゴ':['笠子','ガシラ'], 'メバル':['眼張'], 'タチウオ':['太刀魚'],
+ 'キス':['シロギス','鱚'], 'アユ':['鮎'], 'コイ':['鯉'], 'フナ':['鮒'],
+ 'ナマズ':['鯰'], 'ヤマメ':['山女魚'], 'イワナ':['岩魚'],
+ 'アオリイカ':['障泥烏賊'], 'カワハギ':['皮剥'], 'キンメダイ':['金目鯛'],
+ 'アマダイ':['甘鯛'], 'サワラ':['鰆'], 'カンパチ':['間八'], 'ヒラマサ':['平政']
+};
+filterFish213=function(){
+ const q=kanaKey2134(document.getElementById('fishQuery213')?.value||'');
+ let shown=0;
+ app.querySelectorAll('.fish-item213').forEach(el=>{
+  const name=el.dataset.name||'';
+  const terms=[name,...(fishAliases2134[name]||[])];
+  const match=terms.some(t=>kanaKey2134(t).includes(q));
+  el.hidden=!match;if(match)shown++;
+ });
+ const empty=document.getElementById('fishEmpty213');if(empty)empty.hidden=shown!==0;
+};
+// Remove the method search introduced in 2.13.3; retain the 2.13.1 return route.
+methodScreen=function(){
+ fishMethodBefore2133();
+};
+// Add practical fish/method combinations only when missing; preserve all existing entries.
+const extraProfiles2134=[
+ ['磯・堤防魚','シーバス','ルアー釣り','ML〜M','8.6〜10ft','7〜35g','3000〜4000番','ミノー・シンキングペンシル・バイブレーション','PE',0.8,1.5,'フロロ4〜6号','堤防 漁港 砂浜 磯'],
+ ['底物','ヒラメ','ルアー釣り','M〜MH','9〜11ft','15〜45g','3000〜4000番','ミノー・ジグヘッドワーム・メタルジグ','PE',1,1.5,'フロロ4〜6号','砂浜 堤防'],
+ ['底物','マゴチ','ルアー釣り','M〜MH','8〜10ft','10〜40g','3000〜4000番','ワーム・メタルジグ','PE',0.8,1.5,'フロロ4〜6号','砂浜 堤防'],
+ ['磯・堤防魚','クロダイ','フカセ釣り','磯竿0.6〜1.5号','4.5〜5.3m','ウキ負荷に適合','2500〜3000番','ウキ・ハリス・付け餌・コマセ','ナイロン',1.5,3,'フロロ1〜2.5号','堤防 漁港 磯'],
+ ['根魚','カサゴ','穴釣り','短竿','1〜2m','ブラクリ2〜6号','小型両軸またはスピニング','ブラクリ・切り身や虫餌','ナイロン',2,4,'フロロ2〜4号','堤防 漁港'],
+ ['小型回遊魚','アジ','アジング','UL〜L','5〜7ft','0.5〜5g','1000〜2000番','ジグヘッド・ワーム','PE',0.2,0.5,'フロロ0.6〜1.5号','堤防 漁港'],
+ ['青物','ブリ','ショアジギング','MH〜H','9〜11ft','40〜100g','5000〜8000番','メタルジグ・大型プラグ','PE',2,4,'フロロ8〜14号','堤防 磯'],
+ ['タイ類','マダイ','フカセ釣り','磯竿1.5〜3号','4.5〜5.3m','ウキ負荷に適合','3000〜5000番','ウキ・ハリス・オキアミ等','ナイロン',3,5,'フロロ3〜6号','磯 堤防'],
+ ['イカ・タコ','アオリイカ','エギング','ML〜M','8〜8.6ft','エギ2.5〜3.5号','2500〜3000番','エギ2.5〜3.5号','PE',0.5,0.8,'フロロ1.75〜2.5号','堤防 漁港 磯'],
+ ['淡水ルアー','ブラックバス','ルアー釣り','L〜MH','6〜7ft','3〜28g','スピニング2000〜2500番またはベイト','ワーム・プラグ・スピナーベイト','フロロ',4,12,'ルアーと障害物に応じ調整','河川 湖 池'],
+ ['渓流・トラウト','ヤマメ イワナ','ルアー釣り','UL〜L','4〜6ft','2〜7g','1000〜2000番','小型ミノー・スプーン','ナイロン',0.6,1.2,'PE使用時フロロ0.8〜1.5号','河川']
+];
+for(const [group,names,tech,power,len,weight,reel,rig,line,lo,hi,leader,places] of extraProfiles2134){
+ for(const fish of names.split(' ')){
+  const key=fish+'|'+tech;
+  if(catalog18[key])continue;
+  const w=weight.match(/^(\d+)〜(\d+)g$/);
+  const g=[power+'の対象魚用ロッド',reel,rig,len,reel,...(w?[+w[1],+w[2]]:[])];
+  catalog18[key]={a:[power,len,weight,reel,reel,rig,'釣り場と仕掛けに合わせる'],g,
+   ranges:[[line,lo,hi]],leader,places:places.split(' '),
+   note:'一般的な参考値です。対象魚のサイズ、潮流、地域、製品仕様に合わせて調整してください。'};
+  if(!db[fish])db[fish]=[];
+  if(!db[fish].includes(tech))db[fish].push(tech);
+  if(!groups18[fish])groups18[fish]=group;
+ }
+}
+const fishHabitat2134={
+ '青物':'潮通しのよい沿岸・沖合。ベイトフィッシュが集まる場所が狙い目です。',
+ 'タイ類':'岩礁・砂泥底やかけ上がりなど。種類により生息水深が異なります。',
+ '根魚':'岩礁、消波ブロック周辺、海底の起伏など。根掛かりに注意。',
+ '深場':'沖合の深い海域。水深や仕掛けは船宿の案内に従ってください。',
+ 'イカ・タコ':'沿岸の岩礁・藻場・砂地など。種類と季節によって分布が変わります。',
+ '小型回遊魚':'港湾や沿岸の群れ、潮目など。回遊状況に左右されます。',
+ '底物':'砂地・砂泥底や海底の地形変化。魚種によって岩礁も利用します。',
+ '磯・堤防魚':'沿岸の岩礁、港湾、河口など。魚種ごとに適した環境が異なります。',
+ '淡水ルアー':'河川・湖沼の障害物や地形変化。地域の遊漁規則を確認してください。',
+ '淡水小物':'流れの緩い河川・湖沼・池など。生息域と遊漁規則を確認してください。',
+ '渓流・トラウト':'河川上流・渓流・湖沼など。禁漁期間や遊漁券を確認してください。'
+};
+function fishSeason2134(name){
+ const result=[];
+ for(const [place,info] of Object.entries(spots19)){
+  for(const entry of info[1].split(',')){
+   const [fish,period]=entry.split(':');
+   if(fish===name&&period)result.push(place+' '+period.replace('-', '〜')+'月');
+  }
+ }
+ return [...new Set(result)].slice(0,6);
+}
+const fishDetailBefore2134=fishDetail213;
+fishDetail213=function(name){
+ fishDetailBefore2134(name);
+ if(!Object.prototype.hasOwnProperty.call(db,name))return;
+ const group=groups18[name]||'その他';
+ const seasons=fishSeason2134(name);
+ const places=[...new Set((db[name]||[]).flatMap(m=>catalog18[name+'|'+m]?.places||[]))];
+ const info='<div class="panel"><h3>🐟 魚の基本情報</h3>'+
+  '<p><b>分類：</b>'+esc(group)+'</p>'+
+  '<p><b>主な生息環境：</b>'+esc(fishHabitat2134[group]||'生息域は魚種や地域によって異なります。')+'</p>'+
+  '<p><b>主な釣り場：</b>'+esc(places.length?places.join('・'):'個別の釣り場データは未登録です。')+'</p>'+
+  '<p><b>釣れる時期の参考：</b>'+esc(seasons.length?seasons.join('／'):'地域別の時期データは未登録です。')+'</p>'+
+  '<small>国内の一般的な参考情報です。分類・生息環境は魚種ごとの詳細な生態情報ではありません。時期は地域・年によって異なります。</small></div>';
+ const heading=app.querySelector('h2');
+ if(heading)heading.insertAdjacentHTML('afterend',info);
+};
+const recommendBefore2134=recommendScreen;
+recommendScreen=function(){
+ recommendBefore2134();
+ const c=catalog18[planData.fish+'|'+planData.method];
+ if(!c)return;
+ const line=(c.ranges||[]).map(r=>esc(r[0])+' '+esc(r[1])+'〜'+esc(r[2])+'号').join('・');
+ const details='<div class="panel"><h3>🧵 ライン・リーダー・仕掛けの目安</h3>'+
+  '<p><b>メインライン：</b>'+ (line||'個別の設定なし')+'</p>'+
+  '<p><b>リーダー・ハリス：</b>'+esc(c.leader||'仕掛けに応じて調整')+'</p>'+
+  '<p><b>仕掛け・ルアー：</b>'+esc(c.a?.[5]||c.g?.[2]||'対象魚に合わせる')+'</p>'+
+  '<p><b>釣り場：</b>'+esc(planData.place||'未指定')+'</p>'+
+  '<small>'+esc(c.note||'一般的な参考値です。現地の規則と製品仕様を確認してください。')+'</small></div>';
+ const heading=app.querySelector('h2');
+ if(heading)heading.insertAdjacentHTML('afterend',details);
+};
+const homeBefore2134=home;
+home=function(){homeBefore2134();const footer=document.querySelector('footer');if(footer)footer.textContent='釣具なび（TACKLE NAVI） | Ver. 2.13.4';};
+const settingsBefore2134=settings;
+settings=function(){settingsBefore2134();app.querySelectorAll('p').forEach(el=>{if(/^バージョン\s/.test(el.textContent.trim()))el.textContent='バージョン 2.13.4';});};
+
 </script>
 <style id="auth211-style">
 .auth211{max-width:440px;margin:18px auto}.auth211 h2{text-align:center;color:#075b99}.auth211 button{width:100%;margin:7px 0}.auth211 .auth-link{background:white;border:1px solid #cfe1ee;color:#075b99}.auth211 .auth-note{font-size:13px;color:#526d80}.auth211 .auth-error{color:#a52121;white-space:pre-wrap}.auth211 input{width:100%;box-sizing:border-box;margin:6px 0 12px}.auth211 label{display:block;font-weight:600}.auth211-status{font-size:12px;color:#526d80;margin:6px 0}.auth211-account{margin-top:12px;padding:12px;background:white;border-radius:12px;border:1px solid #cfe1ee}
