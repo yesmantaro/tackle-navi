@@ -3573,6 +3573,7 @@ catchForm=function(...args){
  select.value=chosen;
 };
 function fishBrowse213(){
+ fishOrigin213=false;
  const names=fishSort213(Object.keys(db));
  show(back()+'<h2>🐟 魚を探す</h2><p>魚名は五十音順です。魚を選ぶと、登録されている釣り方や釣り場を確認できます。</p>'+ 
  '<label>魚の名前で検索<input id="fishQuery213" type="search" placeholder="例：アジ、シーバス" oninput="filterFish213()"></label>'+
@@ -3598,9 +3599,120 @@ function fishDetail213(name){
 }
 function fishToTackle213(name){
  if(!Object.prototype.hasOwnProperty.call(db,name))return fishBrowse213();
+ fishOrigin213=true;
  planData={type:freshwater.includes(name)?'川・湖釣り':'海釣り',fish:name};
  methodScreen();
 }
+
+// Ver.2.13.1: 魚一覧から釣り具検索へ進んだ際の戻り先を維持する。
+let fishOrigin213=false;
+const methodScreenBefore2131=methodScreen;
+methodScreen=function(){
+ methodScreenBefore2131();
+ if(fishOrigin213){
+  const btn=app.querySelector('button.back');
+  if(btn)btn.setAttribute('onclick','fishDetail213(planData.fish)');
+ }
+};
+const homeBefore2131=home;
+home=function(){fishOrigin213=false;homeBefore2131();};
+
+
+/* Ver.2.13.2: homepage counts and expanded boat-fishing guide. No storage schema changes. */
+const homeBefore2132=home;
+home=function(){
+ homeBefore2132();
+ const root=app.querySelector('.home-metrics27');
+ if(root){
+  const sets=read('tackleSets');
+  const catches=read('catches');
+  const total=catches.reduce((sum,c)=>{const n=Number(c.count);return sum+(Number.isFinite(n)&&n>0?n:0)},0);
+  const tile=(label,n,unit)=>'<div class="home-metric27"><span class="metric-label27">'+label+'</span><span class="metric-value27">'+n+'<small>'+unit+'</small></span></div>';
+  root.insertAdjacentHTML('beforeend',tile('登録タックルセット',sets.length,'組')+tile('釣った魚の累計',total,'匹'));
+  const planLabel=root.querySelectorAll('.metric-label27')[1];if(planLabel)planLabel.textContent='釣行予定';
+ }
+ const footer=document.querySelector('footer');if(footer)footer.textContent='釣具なび（TACKLE NAVI） | Ver. 2.13.2';
+};
+const settingsBefore2132=settings;
+settings=function(){settingsBefore2132();app.querySelectorAll('p').forEach(el=>{if(/^バージョン\s/.test(el.textContent.trim()))el.textContent='バージョン 2.13.2'})};
+
+// Data format: category, fish names, technique, rod power, rod length, weight, reel,
+// rig, line type, min, max, leader. Figures are starting points, not guaranteed specs.
+const boatProfiles2132=[
+['青物','ブリ ワラサ イナダ ヒラマサ カンパチ','船ジギング','MH〜H','5〜6.5ft','100〜250g','スピニング5000〜10000番','メタルジグ100〜250g','PE',2,5,'フロロ8〜16号'],
+['青物','ブリ ワラサ カンパチ ヒラマサ','船泳がせ釣り','H','1.8〜2.4m','船宿指定オモリ','大型両軸','活き餌・泳がせ仕掛け','PE',4,8,'船宿指定ハリス'],
+['青物','ヒラマサ キハダマグロ カツオ シイラ','船キャスティング','MH〜XH','7〜8.5ft','30〜120g','スピニング6000〜14000番','トップウォーター・プラグ30〜120g','PE',3,6,'ナイロンまたはフロロ12〜30号'],
+['青物','サワラ サゴシ カツオ','船ジギング','M〜MH','5.5〜6.5ft','60〜180g','スピニング4000〜6000番','ジグ60〜180g・歯対策','PE',1,2,'フロロ5〜10号'],
+['青物','キハダマグロ ビンチョウマグロ','船ジギング','H〜XH','5〜6.5ft','150〜350g','スピニング8000〜14000番','大型メタルジグ150〜350g','PE',4,6,'フロロ14〜30号'],
+['タイ類','マダイ チダイ ハナダイ','タイラバ','L〜ML','6〜7ft','45〜200g','小型ベイト','タイラバ45〜200g','PE',0.6,1.2,'フロロ3〜5号'],
+['タイ類','マダイ チダイ ハナダイ','ひとつテンヤ','M','2.1〜2.5m','テンヤ3〜15号','スピニング2500〜3000番','テンヤ・エビ餌','PE',0.6,1,'フロロ2〜4号'],
+['タイ類','マダイ チダイ ハナダイ シマアジ','船コマセ釣り','M〜MH','1.8〜2.4m','船宿指定オモリ','小型電動・両軸','ビシ・コマセ・付け餌','PE',2,4,'フロロ3〜8号'],
+['タイ類','アマダイ レンコダイ イトヨリダイ','船天秤釣り','M','1.8〜2.4m','船宿指定オモリ','小型両軸・電動','天秤・オキアミ等','PE',1,2,'フロロ3〜5号'],
+['根魚','カサゴ オニカサゴ アカハタ キジハタ オオモンハタ','船胴突き釣り','M〜MH','1.8〜2.4m','船宿指定オモリ','小型両軸','胴突き・切り身餌','PE',1.5,3,'フロロ4〜8号'],
+['根魚','マハタ クエ アラ','船泳がせ釣り','H〜XH','1.8〜2.4m','船宿指定オモリ','大型両軸・電動','活き餌・泳がせ仕掛け','PE',4,8,'船宿指定ハリス'],
+['根魚','マハタ アカハタ キジハタ オオモンハタ','スロージギング','M〜MH','6〜6.8ft','80〜250g','中型ベイト','スロージグ80〜250g','PE',1.2,2.5,'フロロ5〜10号'],
+['根魚','カサゴ オオモンハタ ホウボウ','SLJ','L〜ML','6〜7ft','20〜80g','スピニング3000〜4000番','小型ジグ20〜80g','PE',0.6,1.2,'フロロ3〜6号'],
+['深場','キンメダイ アカムツ クロムツ','船深場釣り','深場専用竿','1.5〜2.1m','船宿指定オモリ','電動リール','多点胴突き・深場仕掛け','PE',3,8,'船宿指定ハリス'],
+['深場','オニカサゴ アラ','船深場釣り','MH〜H','1.7〜2.3m','船宿指定オモリ','電動リール','胴突き・切り身餌','PE',3,6,'フロロ6〜12号'],
+['イカ・タコ','ケンサキイカ スルメイカ ヤリイカ','イカメタル','UL〜ML','6〜7ft','鉛スッテ10〜40号','小型ベイト・スピニング','鉛スッテ・ドロッパー','PE',0.4,0.8,'フロロ2〜4号'],
+['イカ・タコ','ヤリイカ スルメイカ','船イカ釣り','イカ専用船竿','1.5〜2m','船宿指定オモリ','電動リール','プラヅノ・直結またはブランコ','PE',2,4,'船宿指定幹糸'],
+['イカ・タコ','アオリイカ コウイカ','ティップラン','ML〜M','6〜7ft','エギ20〜60g','スピニング2500〜3000番','ティップラン用エギ','PE',0.4,0.8,'フロロ2〜3号'],
+['イカ・タコ','マダコ','船タコ釣り','H〜XH','1.5〜2m','船宿指定オモリ','中型ベイト','タコエギ・テンヤ','PE',3,5,'フロロ8〜12号'],
+['小型回遊魚','アジ サバ イサキ','船コマセ釣り','M','1.8〜2.4m','船宿指定オモリ','小型電動・両軸','ビシ・コマセ・付け餌','PE',1.5,3,'フロロ2〜5号'],
+['小型回遊魚','アジ','バチコン','L〜ML','6〜7ft','10〜40g','スピニング2000〜3000番','バチコン仕掛け・ワーム','PE',0.3,0.6,'フロロ1.5〜3号'],
+['小型回遊魚','アジ サバ イサキ','SLJ','L〜ML','6〜7ft','20〜80g','スピニング3000〜4000番','小型メタルジグ20〜80g','PE',0.6,1.2,'フロロ3〜6号'],
+['底物','ヒラメ マゴチ','船泳がせ釣り','M〜MH','1.8〜2.4m','船宿指定オモリ','小型両軸','活きイワシ・泳がせ仕掛け','PE',1.5,3,'フロロ4〜8号'],
+['底物','ヒラメ マゴチ ホウボウ','SLJ','ML〜M','6〜7ft','30〜100g','スピニング3000〜4000番','ジグ30〜100g','PE',0.8,1.5,'フロロ4〜6号'],
+['底物','シロギス カレイ','船天秤釣り','L〜ML','1.6〜2.1m','船宿指定オモリ','スピニング2000〜3000番','天秤・虫餌','PE',0.6,1.2,'フロロ1〜3号'],
+['底物','カワハギ ウマヅラハギ','船カワハギ釣り','専用先調子竿','1.6〜1.9m','船宿指定オモリ','小型両軸','カワハギ仕掛け・アサリ等','PE',0.8,1.5,'フロロ2〜4号'],
+['その他','タチウオ','船ジギング','M〜MH','6〜6.5ft','80〜200g','ベイト中型','タチウオジグ80〜200g','PE',0.8,1.5,'フロロ6〜10号＋歯対策'],
+['その他','タチウオ','タチウオテンヤ','専用先調子竿','1.7〜2m','船宿指定テンヤ','小型電動・両軸','テンヤ・イワシ餌','PE',1,2,'フロロ6〜10号＋歯対策'],
+['その他','フグ','船フグ釣り','専用先調子竿','1.5〜1.8m','船宿指定オモリ','小型両軸','カットウ仕掛け等・船宿指定','PE',0.8,1.5,'フロロ3〜5号']
+];
+const boatGroups2132={};
+for(const [group,names,methodName,power,len,weight,reel,rig,lineKind,low,high,leader] of boatProfiles2132){
+ if(!methods[methodName])methods[methodName]=[power+'の船釣り竿',reel,rig,len,reel,0,0];
+ const a=[power,len,weight,reel,/ベイト|両軸|電動/.test(reel)?'両軸・電動系':'スピニング',rig,'船宿の指定に合わせる'];
+ const m=weight.match(/^(\d+)〜(\d+)g$/);
+ const g=[power+'の船釣り竿',a[4],rig,len,reel,...(m?[Number(m[1]),Number(m[2])]:[])];
+ for(const fishName of names.split(' ')){
+  (boatGroups2132[group]??=new Set()).add(fishName);
+  if(!db[fishName])db[fishName]=[];
+  if(!db[fishName].includes(methodName))db[fishName].push(methodName);
+  if(!groups18[fishName])groups18[fishName]=group;
+  const key=fishName+'|'+methodName;
+  // Existing fishing methods for the same fish are retained; boat-specific variants override only boat guidance.
+  catalog18[key]={a,g,ranges:[[lineKind,low,high]],leader,places:['船'],note:'船釣り用の参考構成です。水深・潮流・地域差が大きいため船宿の指定を最優先してください。'};
+  lineDB08[key]=[[[lineKind,low,high]],leader];
+ }
+}
+const boatGroupOrder2132=['青物','タイ類','根魚','深場','イカ・タコ','小型回遊魚','底物','その他'];
+let boatSelected2132='';
+function boatMenu2132(){
+ const buttons=boatGroupOrder2132.filter(g=>boatGroups2132[g]?.size).map(g=>
+  '<button class="tile" onclick="boatFishList2132('+JSON.stringify(g).replace(/"/g,'&quot;')+')"><span>🐟</span>'+esc(g)+'（'+boatGroups2132[g].size+'魚種）</button>').join('');
+ show(back('spotMenu19')+'<h2>🚢 船釣りの魚を探す</h2><p>魚のカテゴリーを選んでください。ルアー釣り・エサ釣りの両方を掲載しています。</p><div class="menu">'+buttons+'</div><p><small>釣法・オモリ・ラインは船宿の指定を優先してください。</small></p>');
+}
+function boatFishList2132(group){
+ if(!boatGroups2132[group])return boatMenu2132();
+ boatSelected2132=group;
+ const fishNames=fishSort213([...boatGroups2132[group]]);
+ show(back('boatMenu2132')+'<h2>🐟 '+esc(group)+'</h2><p>魚名は五十音順です。</p><div class="fish-list213">'+fishNames.map(f=>'<button class="sub fish-item213" onclick="boatMethods2132('+JSON.stringify(f).replace(/"/g,'&quot;')+')">'+esc(f)+'</button>').join('')+'</div>');
+}
+function boatMethods2132(f){
+ if(!boatGroups2132[boatSelected2132]?.has(f))return boatMenu2132();
+ const options=boatProfiles2132.filter(p=>p[0]===boatSelected2132&&p[1].split(' ').includes(f)).map(p=>p[2]);
+ const unique=[...new Set(options)];
+ show('<button class="back" onclick="boatFishList2132(boatSelected2132)">← 戻る</button>'+'<h2>🎣 '+esc(f)+'の船釣り</h2><p>釣り方を選んでください。</p><div class="menu">'+unique.map(m=>'<button class="tile" onclick="boatRecommend2132('+JSON.stringify(f).replace(/"/g,'&quot;')+','+JSON.stringify(m).replace(/"/g,'&quot;')+')"><span>🎣</span>'+esc(m)+'</button>').join('')+'</div>');
+}
+function boatRecommend2132(f,m){
+ if(!boatProfiles2132.some(p=>p[0]===boatSelected2132&&p[1].split(' ').includes(f)&&p[2]===m))return boatMenu2132();
+ planData={type:'海釣り',fish:f,method:m,place:'船'};
+ recommendScreen();
+ const btn=app.querySelector('button.back');if(btn)btn.onclick=()=>boatMethods2132(f);
+}
+const spotOpenBefore2132=spotOpen19;
+spotOpen19=function(s){if(s==='船')return boatMenu2132();return spotOpenBefore2132(s)};
 
 // Firebaseの認証状態が確認できるまでは既存データを表示しない。
 show('<div class="panel"><h2>🎣 釣具なび</h2><p>ログイン状態を確認しています…</p></div>');
