@@ -106,8 +106,11 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 </head>
 <body>
 <header role="button" tabindex="0" aria-label="トップ画面へ戻る" onclick="home()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();home()}">🎣 TACKLE NAVI</header>
-<main id="app"></main>
-<footer>TACKLE NAVI | Ver. 2.13</footer>
+<a class="skip2136" href="#app">本文へ移動</a>
+<main id="app" tabindex="-1"></main>
+<div id="net2136" role="status" aria-live="polite" hidden></div>
+<button id="top2136" type="button" aria-label="ページの先頭に戻る" title="ページの先頭に戻る" hidden>↑</button>
+<footer>釣具なび（TACKLE NAVI） | Ver. 2.13.6</footer>
 <script>
 const app=document.getElementById('app');
 let planData={};
@@ -4046,7 +4049,62 @@ home=function(){homeBefore2135();const f=document.querySelector('footer');if(f)f
 const settingsBefore2135=settings;
 settings=function(){settingsBefore2135();app.querySelectorAll('p').forEach(el=>{if(/^バージョン\s/.test(el.textContent.trim()))el.textContent='バージョン 2.13.5';});};
 
+
+/* Ver.2.13.6: モバイル操作・アクセシビリティ・通信状態の表示。保存データや認証処理は変更しない。 */
+const showBefore2136=show;
+show=function(html){
+ showBefore2136(html);
+ const heading=app.querySelector('h1,h2');
+ document.title=(heading?heading.textContent.trim()+' | ':'')+'釣具なび';
+ // スクリーンリーダーに画面切替を通知。検索入力中のDOM更新は既存の表示処理に任せる。
+ if(heading){heading.setAttribute('tabindex','-1');heading.setAttribute('data-screen-title','true');}
+};
+(function initUsability2136(){
+ const top=document.getElementById('top2136');
+ const net=document.getElementById('net2136');
+ if(top){
+  top.addEventListener('click',()=>window.scrollTo({top:0,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'}));
+  let queued=false;
+  const update=()=>{queued=false;top.hidden=window.scrollY<500;};
+  window.addEventListener('scroll',()=>{if(!queued){queued=true;requestAnimationFrame(update)}},{passive:true});
+  update();
+ }
+ if(net){
+  const update=()=>{
+   net.hidden=navigator.onLine;
+   net.textContent=navigator.onLine?'':'オフラインです。クラウド同期は通信復帰後に確認してください。';
+  };
+  window.addEventListener('online',update);
+  window.addEventListener('offline',update);
+  update();
+ }
+ // 外部ページを別タブで開くリンクは、元ページを操作できないようにする。
+ const harden=()=>app.querySelectorAll('a[target="_blank"]').forEach(a=>a.rel='noopener noreferrer');
+ new MutationObserver(harden).observe(app,{childList:true,subtree:true});
+ harden();
+})();
+const homeBefore2136=home;
+home=function(){homeBefore2136();const f=document.querySelector('footer');if(f)f.textContent='釣具なび（TACKLE NAVI） | Ver. 2.13.6';};
+const settingsBefore2136=settings;
+settings=function(){settingsBefore2136();app.querySelectorAll('p').forEach(el=>{if(/^バージョン\s/.test(el.textContent.trim()))el.textContent='バージョン 2.13.6';});};
+
 </script>
+
+<style id="usability2136">
+/* 小画面での操作性と読みやすさ。既存の配色と画面構成は維持。 */
+html{scroll-padding-top:12px}
+button,a,input,select,textarea{touch-action:manipulation}
+button{min-height:44px}
+button:disabled{opacity:.55;cursor:not-allowed}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #e49b19;outline-offset:3px}
+.skip2136{position:absolute;top:-100px;left:12px;background:#fff;color:#075b99;padding:12px;z-index:9999;border-radius:8px}
+.skip2136:focus{top:8px}
+#top2136{position:fixed;right:16px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:950;width:48px;height:48px;border-radius:50%;background:#075b99;color:#fff;border:2px solid #fff;box-shadow:0 3px 12px #1238;font-size:24px;font-weight:800;cursor:pointer}
+#net2136{position:fixed;top:calc(8px + env(safe-area-inset-top));left:8px;right:8px;z-index:999;background:#fff5d7;color:#664500;border:1px solid #d9ac46;padding:10px 12px;border-radius:10px;text-align:center;font-size:13px;box-shadow:0 3px 10px #1232}
+#top2136[hidden],#net2136[hidden]{display:none!important}
+@media(max-width:360px){.fish-list213{grid-template-columns:1fr}.home-metrics27{gap:6px}.metric-label27{font-size:12px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
 <style id="auth211-style">
 .auth211{max-width:440px;margin:18px auto}.auth211 h2{text-align:center;color:#075b99}.auth211 button{width:100%;margin:7px 0}.auth211 .auth-link{background:white;border:1px solid #cfe1ee;color:#075b99}.auth211 .auth-note{font-size:13px;color:#526d80}.auth211 .auth-error{color:#a52121;white-space:pre-wrap}.auth211 input{width:100%;box-sizing:border-box;margin:6px 0 12px}.auth211 label{display:block;font-weight:600}.auth211-status{font-size:12px;color:#526d80;margin:6px 0}.auth211-account{margin-top:12px;padding:12px;background:white;border-radius:12px;border:1px solid #cfe1ee}
 </style>
