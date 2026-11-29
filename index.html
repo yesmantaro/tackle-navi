@@ -3618,7 +3618,7 @@ const homeBefore2131=home;
 home=function(){fishOrigin213=false;homeBefore2131();};
 
 
-/* Ver.2.13.2: homepage counts and expanded boat-fishing guide. No storage schema changes. */
+/* Ver.2.13.3: homepage counts and expanded boat-fishing guide. No storage schema changes. */
 const homeBefore2132=home;
 home=function(){
  homeBefore2132();
@@ -3631,7 +3631,7 @@ home=function(){
   root.insertAdjacentHTML('beforeend',tile('登録タックルセット',sets.length,'組')+tile('釣った魚の累計',total,'匹'));
   const planLabel=root.querySelectorAll('.metric-label27')[1];if(planLabel)planLabel.textContent='釣行予定';
  }
- const footer=document.querySelector('footer');if(footer)footer.textContent='釣具なび（TACKLE NAVI） | Ver. 2.13.2';
+ const footer=document.querySelector('footer');if(footer)footer.textContent='釣具なび（TACKLE NAVI） | Ver. 2.13.3';
 };
 const settingsBefore2132=settings;
 settings=function(){settingsBefore2132();app.querySelectorAll('p').forEach(el=>{if(/^バージョン\s/.test(el.textContent.trim()))el.textContent='バージョン 2.13.2'})};
@@ -3713,6 +3713,67 @@ function boatRecommend2132(f,m){
 }
 const spotOpenBefore2132=spotOpen19;
 spotOpen19=function(s){if(s==='船')return boatMenu2132();return spotOpenBefore2132(s)};
+
+/* Ver.2.13.3: 魚名検索・釣法の絞り込み・戻る経路の保持。保存処理には触れない。 */
+let fishQuery2133='';
+let fishScroll2133=0;
+let fishMethodQuery2133='';
+const fishBrowseBefore2133=fishBrowse213;
+fishBrowse213=function(reset=false){
+ if(reset){fishQuery2133='';fishScroll2133=0;}
+ fishBrowseBefore2133();
+ const input=document.getElementById('fishQuery213');
+ if(input){input.value=fishQuery2133;filterFish213();}
+ const list=document.getElementById('fishList213');
+ if(list&&fishScroll2133)window.scrollTo(0,fishScroll2133);
+};
+const filterFishBefore2133=filterFish213;
+filterFish213=function(){
+ fishQuery2133=document.getElementById('fishQuery213')?.value||'';
+ filterFishBefore2133();
+};
+const fishDetailBefore2133=fishDetail213;
+fishDetail213=function(name){
+ if(document.getElementById('fishList213'))fishScroll2133=window.scrollY||0;
+ fishDetailBefore2133(name);
+};
+const fishMethodBefore2133=methodScreen;
+methodScreen=function(){
+ fishMethodBefore2133();
+ const fish=planData.fish;
+ const methodsForFish=Array.isArray(db[fish])?db[fish]:[];
+ if(!methodsForFish.length)return;
+ const oldBack=app.querySelector('button.back');
+ const backAction=oldBack?.getAttribute('onclick')||'fishScreen()';
+ const oldStep=app.querySelector('small');
+ const stepHtml=oldStep?.outerHTML||'';
+ const list=fishSort213([...new Set(methodsForFish)]);
+ show('<button class="back" onclick="'+esc(backAction)+'">← 戻る</button>'+stepHtml+
+ '<h2>'+esc(fish)+'の釣り方</h2><p>釣り方を選ぶと、対応する釣り場とタックルを確認できます。</p>'+
+ '<label>釣り方を絞り込む<input id="methodQuery2133" type="search" placeholder="例：ジギング、エサ釣り" oninput="filterMethods2133()" value="'+esc(fishMethodQuery2133)+'"></label>'+
+ '<div class="menu" id="methodList2133">'+list.map(m=>'<button class="tile method-item2133" data-method="'+esc(m)+'" onclick="place(this.dataset.method)"><span>🎣</span>'+esc(m)+'</button>').join('')+'</div>'+
+ '<p id="methodEmpty2133" hidden>該当する釣り方がありません。</p>');
+ filterMethods2133();
+};
+function filterMethods2133(){
+ const input=document.getElementById('methodQuery2133');if(!input)return;
+ fishMethodQuery2133=input.value;
+ const q=fishMethodQuery2133.trim().normalize('NFKC').toLocaleLowerCase('ja-JP');
+ let shown=0;
+ app.querySelectorAll('.method-item2133').forEach(btn=>{
+  const match=btn.dataset.method.normalize('NFKC').toLocaleLowerCase('ja-JP').includes(q);
+  btn.hidden=!match;if(match)shown++;
+ });
+ const empty=document.getElementById('methodEmpty2133');if(empty)empty.hidden=shown!==0;
+}
+const fishToTackleBefore2133=fishToTackle213;
+fishToTackle213=function(name){fishMethodQuery2133='';fishToTackleBefore2133(name);};
+const methodBefore2133=method;
+method=function(name){fishMethodQuery2133='';methodBefore2133(name);};
+const startBefore2133=start;
+start=function(){fishOrigin213=false;fishMethodQuery2133='';startBefore2133();};
+const homeBefore2133=home;
+home=function(){fishMethodQuery2133='';homeBefore2133();};
 
 // Firebaseの認証状態が確認できるまでは既存データを表示しない。
 show('<div class="panel"><h2>🎣 釣具なび</h2><p>ログイン状態を確認しています…</p></div>');
