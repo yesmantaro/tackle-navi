@@ -100,7 +100,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 <body>
 <header role="button" tabindex="0" aria-label="トップ画面へ戻る" onclick="home()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();home()}">🎣 TACKLE NAVI</header>
 <main id="app"></main>
-<footer>TACKLE NAVI | Ver. 2.10</footer>
+<footer>TACKLE NAVI | Ver. 2.11</footer>
 <script>
 const app=document.getElementById('app');
 let planData={};
@@ -147,33 +147,28 @@ const methods={
 '吸い込み釣り':['コイ用ロッド','適合するリール','吸い込み仕掛け','3〜4m','3000〜5000番'],
 'タイラバ':['タイラバロッド','ベイトリール','タイラバ','6〜7ft','小型両軸']
 };
-const storageErrors210=new Set();
 function read(key){
- try{const raw=localStorage.getItem(key);if(raw===null)return [];const v=JSON.parse(raw);if(!Array.isArray(v))throw Error('invalid');return v;}
- catch(e){if(!storageErrors210.has(key)){storageErrors210.add(key);setTimeout(()=>alert('「'+key+'」の保存データを読み取れません。データを保護するため、この項目への上書きを停止しました。'),0);}return [];}
+try{
+let d=JSON.parse(localStorage.getItem(key)||'[]');
+return Array.isArray(d)?d:[];
+}catch(e){return []}
 }
-let savedNavigation210=false;
 function write(key,data){
- if(storageErrors210.has(key)){alert('保存データに問題があるため上書きを中止しました。');return false;}
- try{if(!Array.isArray(data))throw Error('invalid');const v=JSON.stringify(data);localStorage.setItem(key,v);if(localStorage.getItem(key)!==v)throw Error('verify');savedNavigation210=true;return true;}
- catch(e){alert('保存できませんでした。端末の空き容量や写真サイズ、ブラウザの保存設定を確認してください。');return false;}
+try{
+localStorage.setItem(key,JSON.stringify(data));
+return true;
+}catch(e){
+alert('保存できません。端末の空き容量や写真サイズを確認してください。');
+return false;
+}
 }
 function esc(v){
 return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 }
-let activeForm210=null;
 function show(html){
-if(activeForm210?.isConnected&&activeForm210.dataset.changed210==='1'&&!savedNavigation210){
- if(!confirm('入力途中の変更が保存されていません。移動すると入力内容が失われます。移動しますか？'))return;
-}
-savedNavigation210=false;
-activeForm210=null;
 app.innerHTML=html;
 window.scrollTo(0,0);
-const f=app.querySelector('form');
-if(f){activeForm210=f;f.dataset.changed210='0';f.addEventListener('input',()=>f.dataset.changed210='1');f.addEventListener('change',()=>f.dataset.changed210='1');}
 }
-window.addEventListener('beforeunload',e=>{if(activeForm210?.isConnected&&activeForm210.dataset.changed210==='1'&&!savedNavigation210){e.preventDefault();e.returnValue='';}});
 function back(fn='home'){
 return `<button class="back" onclick="${fn}()">← 戻る</button>`
 }
@@ -627,14 +622,14 @@ show(back()+`
 <button class="primary" onclick="backup()">データをバックアップ</button>`)
 }
 function backup(){
- const keys=['tackle','plans','catches','tackleSets'];
- if(keys.some(k=>storageErrors210.has(k))){alert('読み取りエラーがあるため、不完全なバックアップの作成を中止しました。');return;}
- try{
- const data={version:'2.10',exportedAt:new Date().toISOString()};
- for(const k of keys){const raw=localStorage.getItem(k);const v=raw===null?[]:JSON.parse(raw);if(!Array.isArray(v))throw Error(k);data[k]=v;}
- const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
- a.href=url;a.download='tackle-navi-backup-'+today()+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);
- }catch(e){alert('保存データの検証に失敗したため、バックアップを中止しました。');}
+let data={version:'0.3',tackle:read('tackle'),plans:read('plans'),catches:read('catches'),tackleSets:read('tackleSets')};
+let blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+let url=URL.createObjectURL(blob);
+let a=document.createElement('a');
+a.href=url;
+a.download='tackle-navi-backup-'+today()+'.json';
+a.click();
+setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 function pending(name){
 show(back()+`<h2>${name}</h2><div class="panel">この機能は今後追加します。</div>`)
@@ -3433,32 +3428,41 @@ settings=function(){
     <button class="sub" type="button" onclick="restoreBackup25()">ファイルを確認して復元</button>`;
   app.appendChild(panel);
   app.querySelectorAll('p').forEach(el=>{
-    if(/^バージョン\s/.test(el.textContent.trim()))el.textContent='バージョン 2.10';
+    if(/^バージョン\s/.test(el.textContent.trim()))el.textContent='バージョン 2.11';
   });
 };
 async function restoreBackup25(){
- const file=document.getElementById('restoreFile25')?.files?.[0];
- if(!file){alert('バックアップファイルを選択してください。');return;}
- if(file.size>30*1024*1024){alert('ファイルが大きすぎます（30MBまで）。');return;}
- let data;
- try{data=JSON.parse(await file.text());}catch(e){alert('JSONファイルを読み込めませんでした。');return;}
- const base=['tackle','plans','catches'];
- if(!data||typeof data!=='object'||Array.isArray(data)||!base.every(k=>Array.isArray(data[k]))||(data.tackleSets!==undefined&&!Array.isArray(data.tackleSets))){alert('釣具なびのバックアップ形式ではありません。');return;}
- const keys=[...base,...(Array.isArray(data.tackleSets)?['tackleSets']:[])];
- if(!keys.every(k=>data[k].length<=10000&&data[k].every(v=>v&&typeof v==='object'&&!Array.isArray(v)))){alert('登録内容の形式が不正です。');return;}
- const labels={tackle:'マイタックル',plans:'釣行プラン',catches:'釣果記録',tackleSets:'タックルセット'};
- const previous={},prepared={};let summary=[];
- try{
- for(const k of keys){previous[k]=localStorage.getItem(k);const current=previous[k]===null?[]:JSON.parse(previous[k]);if(!Array.isArray(current))throw Error(k);prepared[k]=JSON.stringify(data[k]);summary.push(labels[k]+'：現在 '+current.length+'件 → 復元後 '+data[k].length+'件');}
- }catch(e){alert('現在の保存データを読み取れないため、復元を中止しました。');return;}
- const note=keys.includes('tackleSets')?'':'\n※タックルセットは復元対象外（現在のデータを維持）';
- if(!confirm('復元内容を確認してください。\n\n'+summary.join('\n')+note+'\n\n現在のデータは上書きされます。続けますか？'))return;
- if(!confirm('最終確認：現在のデータをバックアップ済みですか？\nOKで復元を開始します。'))return;
- try{for(const k of keys){localStorage.setItem(k,prepared[k]);if(localStorage.getItem(k)!==prepared[k])throw Error(k);}}
- catch(e){let ok=true;for(const k of keys){try{if(previous[k]===null)localStorage.removeItem(k);else localStorage.setItem(k,previous[k]);}catch(_){ok=false;}}
- alert(ok?'復元に失敗しました。元のデータに戻す処理を行いました。登録内容を確認してください。':'復元に失敗し、元のデータに戻せない項目がありました。ブラウザのデータを消さないでください。');return;}
- keys.forEach(k=>storageErrors210.delete(k));alert('復元が完了しました。登録件数を確認してください。');savedNavigation210=true;settings();
+  const input=document.getElementById('restoreFile25');
+  const file=input&&input.files&&input.files[0];
+  if(!file){alert('バックアップファイルを選択してください。');return;}
+  if(file.size>15*1024*1024){alert('ファイルが大きすぎます（15MBまで）。');return;}
+  let data;
+  try{data=JSON.parse(await file.text());}
+  catch(e){alert('JSONファイルを読み込めませんでした。');return;}
+  const keys=['tackle','plans','catches'];
+  if(!data||typeof data!=='object'||Array.isArray(data)||!keys.every(k=>Array.isArray(data[k]))){
+    alert('釣具なびのバックアップ形式ではありません。');return;
+  }
+  if(keys.some(k=>data[k].length>10000||data[k].some(v=>!v||typeof v!=='object'||Array.isArray(v)))){
+    alert('データの形式または件数が不正です。');return;
+  }
+  if(data.tackleSets!==undefined && (!Array.isArray(data.tackleSets)||data.tackleSets.length>10000||data.tackleSets.some(v=>!v||typeof v!=='object'||Array.isArray(v)))){alert('タックルセットの形式が不正です。');return;}
+  if(data.tackleSets!==undefined)keys.push('tackleSets');
+  const details=keys.map((k,i)=>['タックル','釣行プラン','釣果記録','タックルセット'][i]+'：'+data[k].length+'件').join('\n');
+  if(!confirm('次の内容で現在の登録データを上書きします。\n\n'+details+'\n\n現在のデータはバックアップ済みですか？'))return;
+  const previous={};
+  try{
+    keys.forEach(k=>previous[k]=localStorage.getItem(k));
+    // 3項目をすべて保存できる場合のみ完了とする。
+    keys.forEach(k=>localStorage.setItem(k,JSON.stringify(data[k])));
+  }catch(e){
+    keys.forEach(k=>{try{if(previous[k]===null)localStorage.removeItem(k);else if(previous[k]!==undefined)localStorage.setItem(k,previous[k]);}catch(_){} });
+    alert('復元に失敗しました。空き容量を確認してください。');return;
+  }
+  if(window.tn211Changed)window.tn211Changed();
+  alert('復元しました。登録件数を確認してください。');settings();
 }
+
 
 /* Ver.2.9: タックルセット保存（端末内のみ、課金・共有なし） */
 function tackleSets29(){
@@ -3524,18 +3528,167 @@ const homeBefore29=home;
 home=function(){
   homeBefore29();
   const footer=document.querySelector('footer');
-  if(footer)footer.textContent='釣具なび（TACKLE NAVI） | Ver. 2.10';
+  if(footer)footer.textContent='釣具なび（TACKLE NAVI） | Ver. 2.11';
 };
 const settingsBefore29=settings;
 settings=function(){
   settingsBefore29();
   app.querySelectorAll('p').forEach(el=>{
-    if(/^バージョン\s/.test(el.textContent.trim()))el.textContent='バージョン 2.10';
+    if(/^バージョン\s/.test(el.textContent.trim()))el.textContent='バージョン 2.11';
   });
 };
 
-home();
+// Firebaseの認証状態が確認できるまでは既存データを表示しない。
+show('<div class="panel"><h2>🎣 釣具なび</h2><p>ログイン状態を確認しています…</p></div>');
 if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(e=>console.warn('PWA cache unavailable',e)));}
+</script>
+<style id="auth211-style">
+.auth211{max-width:440px;margin:18px auto}.auth211 h2{text-align:center;color:#075b99}.auth211 button{width:100%;margin:7px 0}.auth211 .auth-link{background:white;border:1px solid #cfe1ee;color:#075b99}.auth211 .auth-note{font-size:13px;color:#526d80}.auth211 .auth-error{color:#a52121;white-space:pre-wrap}.auth211 input{width:100%;box-sizing:border-box;margin:6px 0 12px}.auth211 label{display:block;font-weight:600}.auth211-status{font-size:12px;color:#526d80;margin:6px 0}.auth211-account{margin-top:12px;padding:12px;background:white;border-radius:12px;border:1px solid #cfe1ee}
+</style>
+<script type="module">
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js';
+import {getAuth,onAuthStateChanged,setPersistence,browserLocalPersistence,signInAnonymously,GoogleAuthProvider,signInWithPopup,createUserWithEmailAndPassword,signInWithEmailAndPassword,EmailAuthProvider,linkWithCredential,linkWithPopup,signOut} from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js';
+import {getFirestore,doc,getDoc,setDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js';
+const cfg={apiKey:'AIzaSyBamo0OFJvpmq4JobvXCmVzqvMq39zvKi4',authDomain:'tackle-navi.firebaseapp.com',projectId:'tackle-navi',storageBucket:'tackle-navi.firebasestorage.app',messagingSenderId:'924527751065',appId:'1:924527751065:web:79f00b07618052c9ec6d08'};
+const keys=['tackle','plans','catches','tackleSets'];
+const firebase=initializeApp(cfg), auth=getAuth(firebase), store=getFirestore(firebase);
+const originalWrite=window.write;
+let ready=false, current=null, dirty=false, syncing=false, timer=null, booting=true, status='';
+const userDoc=uid=>doc(store,'users',uid,'private','appData');
+const snapshot=()=>Object.fromEntries(keys.map(k=>[k,read(k)]));
+const hasData=d=>keys.some(k=>Array.isArray(d?.[k])&&d[k].length);
+const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const safeError=e=>({
+ 'auth/popup-blocked':'ポップアップがブロックされました。ブラウザの設定をご確認ください。',
+ 'auth/popup-closed-by-user':'ログイン画面が閉じられました。',
+ 'auth/email-already-in-use':'このメールアドレスは登録済みです。「ログイン」を選んでください。',
+ 'auth/credential-already-in-use':'既存アカウントです。データ保護のため自動統合は行いません。',
+ 'auth/weak-password':'パスワードの条件を満たしていません。',
+ 'auth/invalid-credential':'メールアドレスまたはパスワードを確認してください。',
+ 'auth/network-request-failed':'通信できません。接続を確認してください。'
+})[e?.code]||('処理に失敗しました。'+(e?.code||e?.message||''));
+function message(t){let el=document.getElementById('auth211-error');if(el)el.textContent=t;else alert(t)}
+function localOwner(){return localStorage.getItem('tn211-owner')}
+function saveOwner(uid){localStorage.setItem('tn211-owner',uid)}
+function saveLocal(data){
+ const previous=Object.fromEntries(keys.map(k=>[k,localStorage.getItem(k)]));
+ try{keys.forEach(k=>localStorage.setItem(k,JSON.stringify(Array.isArray(data[k])?data[k]:[])))}
+ catch(e){keys.forEach(k=>{try{if(previous[k]===null)localStorage.removeItem(k);else localStorage.setItem(k,previous[k])}catch(_){}});throw e}
+}
+function setStatus(t){status=t;let el=document.getElementById('auth211-sync');if(el)el.textContent=t}
+function schedule(){dirty=true;if(!ready||!current)return;clearTimeout(timer);timer=setTimeout(sync,900)}
+window.tn211Changed=schedule;
+window.write=function(k,v){const ok=originalWrite(k,v);if(ok&&keys.includes(k))schedule();return ok};
+async function sync(){
+ if(syncing||!ready||!current||!dirty)return;
+ syncing=true;dirty=false;const uid=current.uid, data=snapshot();
+ try{
+  // 複数端末の同時変更は上書きしない。サーバー上の版を毎回照合する。
+  const ref=userDoc(uid), remote=await getDoc(ref);
+  const base=localStorage.getItem('tn211-base-'+uid);
+  const remoteData=remote.exists()?remote.data().data:null;
+  if(remote.exists()&&base!==null&&!same(remoteData,JSON.parse(base))){
+   dirty=true;ready=false;setStatus('別端末で変更がありました。同期を停止しました。');
+   alert('別端末の変更を検出しました。上書きを防ぐため同期を停止しました。バックアップを保存してから再読み込みしてください。');return;
+  }
+  if(remote.exists()&&base===null){dirty=true;ready=false;setStatus('同期を停止：クラウドの確認が必要');return}
+  await setDoc(ref,{data,updatedAt:serverTimestamp()});
+  localStorage.setItem('tn211-base-'+uid,JSON.stringify(data));
+  setStatus('クラウド保存済み');
+ }catch(e){dirty=true;setStatus('未同期：端末内には保存されています。通信と容量を確認してください。');console.error('Firebase sync',e)}
+ finally{syncing=false;if(dirty&&ready&&navigator.onLine)setTimeout(sync,5000)}
+}
+window.addEventListener('online',()=>{if(dirty)sync()});
+function loginScreen(){
+ ready=false;current=null;
+ show(`<section class="panel auth211"><h2>🎣 釣具なび</h2><p style="text-align:center">釣りをもっと楽しく、もっと便利に。</p>
+ <button class="primary" onclick="tn211.google()">Googleでログイン</button>
+ <button class="sub auth-link" onclick="tn211.emailForm()">メールアドレスで登録・ログイン</button>
+ <button class="sub auth-link" onclick="tn211.guest()">ゲストとして始める</button>
+ <p class="auth-note">ゲストのデータもクラウドに保存します。ただし、端末のデータを消すとゲストアカウントを復元できない場合があります。</p>
+ <p class="auth-error" id="auth211-error" role="alert"></p></section>`)
+}
+function emailForm(link=false){
+ show(`<section class="panel auth211"><button class="back" onclick="tn211.backAuth()">← 戻る</button><h2>${link?'ゲストデータを引き継ぐ':'メールアドレスで登録・ログイン'}</h2>
+ <label>メールアドレス<input id="auth211-mail" type="email" autocomplete="email" required></label>
+ <label>パスワード<input id="auth211-pass" type="password" autocomplete="${link?'new-password':'current-password'}" minlength="8" required></label>
+ <p class="auth-note">パスワードは8文字以上、英大文字を1文字以上含めてください。</p>
+ <button class="primary" onclick="tn211.email('${link?'link':'register'}')">${link?'このメールアドレスで会員登録':'新規登録'}</button>
+ ${link?'':`<button class="sub auth-link" onclick="tn211.email('login')">ログイン</button>`}
+ <p class="auth-error" id="auth211-error" role="alert"></p></section>`)
+}
+async function accountInit(user){
+ ready=false;current=user;setStatus('クラウドを確認しています…');
+ try{
+  const owner=localOwner(), local=snapshot();
+  // 他のログインユーザーの端末データを流用しない。
+  if(owner&&owner!==user.uid){
+   const answer=confirm('別のアカウントのデータがこの端末に残っています。先にバックアップを保存してください。\n\nOK：現在のデータをバックアップしてから、新しいアカウントに切り替える\nキャンセル：切り替えを中止');
+   if(!answer){await signOut(auth);return}
+   backup();
+  }
+  const remote=await getDoc(userDoc(user.uid));
+  const remoteData=remote.exists()?remote.data().data:null;
+  if(remote.exists()&&!remoteData){throw Error('クラウドのデータ形式を確認できません')}
+  if(remoteData&&!keys.every(k=>Array.isArray(remoteData[k]))){throw Error('クラウドのデータ形式が不正です')}
+  if(remoteData){
+   if(owner===user.uid){
+    const base=localStorage.getItem('tn211-base-'+user.uid);
+    if(base!==null&&!same(local,JSON.parse(base))&&!same(remoteData,JSON.parse(base))&&!same(local,remoteData)){
+     alert('端末とクラウドの両方に変更があります。自動上書きを防ぐため同期を停止しました。');ready=false;home();return;
+    }
+    if(base!==null&&!same(local,JSON.parse(base))&&same(remoteData,JSON.parse(base))){dirty=true}
+    else if(!same(local,remoteData))saveLocal(remoteData);
+   }else if(!owner&&hasData(local)&&!same(local,remoteData)){
+    const useLocal=confirm('端末に以前の登録データがあります。\n\nOK：端末のデータを採用（クラウドを上書き）\nキャンセル：クラウドのデータを採用\n\n先にバックアップを保存してください。');
+    backup();
+    if(useLocal)dirty=true;else saveLocal(remoteData);
+   }else saveLocal(remoteData);
+   localStorage.setItem('tn211-base-'+user.uid,JSON.stringify(remoteData));
+  }else{
+   if(owner&&owner!==user.uid)saveLocal(Object.fromEntries(keys.map(k=>[k,[]])));
+   dirty=true;
+  }
+  saveOwner(user.uid);ready=true;booting=false;
+  home();
+  if(dirty)sync();else setStatus('クラウドと同期済み');
+ }catch(e){console.error(e);ready=false;booting=false;show(`<div class="panel"><h2>データを確認できません</h2><p>${esc(safeError(e))}</p><p>既存データは削除していません。通信を確認して再読み込みしてください。</p><button class="sub" onclick="location.reload()">再読み込み</button></div>`)}
+}
+function accountPanel(){
+ if(!current)return;
+ const div=document.createElement('div');div.className='auth211-account';
+ div.innerHTML=`<strong>アカウント</strong><p>${current.isAnonymous?'ゲスト利用中':esc(current.email||'Googleアカウント')}</p><p id="auth211-sync" class="auth211-status">${esc(status)}</p>
+ ${current.isAnonymous?`<button class="sub" onclick="tn211.linkGoogle()">Googleアカウントに引き継ぐ</button><button class="sub" onclick="tn211.emailForm(true)">メールアドレスで会員登録</button>`:''}
+ <button class="sub" onclick="tn211.logout()">ログアウト</button>`;
+ app.appendChild(div)
+}
+const actualHome=window.home;
+window.home=function(){if(!current||booting){loginScreen();return}actualHome();accountPanel()};
+window.tn211={
+ backAuth:()=>current?home():loginScreen(),
+ emailForm,
+ guest:async()=>{try{await signInAnonymously(auth)}catch(e){message(safeError(e))}},
+ google:async()=>{try{await signInWithPopup(auth,new GoogleAuthProvider())}catch(e){message(safeError(e))}},
+ email:async mode=>{
+  const mail=document.getElementById('auth211-mail')?.value.trim(),pass=document.getElementById('auth211-pass')?.value;
+  if(!mail||!pass){message('メールアドレスとパスワードを入力してください。');return}
+  try{
+   if(mode==='link'){
+    if(!auth.currentUser?.isAnonymous)throw Error('ゲストアカウントがありません');
+    await linkWithCredential(auth.currentUser,EmailAuthProvider.credential(mail,pass));await accountInit(auth.currentUser);
+   }else if(mode==='register')await createUserWithEmailAndPassword(auth,mail,pass);
+   else await signInWithEmailAndPassword(auth,mail,pass);
+  }catch(e){message(safeError(e))}
+ },
+ linkGoogle:async()=>{try{if(!auth.currentUser?.isAnonymous)return;await linkWithPopup(auth.currentUser,new GoogleAuthProvider());await accountInit(auth.currentUser)}catch(e){message(safeError(e))}},
+ logout:async()=>{
+  if(!confirm('ログアウトしますか？\nゲストの場合、ログアウト後に元のゲストデータへ戻れない可能性があります。'))return;
+  if(dirty){alert('未同期の変更があります。通信を確認してからログアウトしてください。');return}
+  try{await signOut(auth);ready=false;current=null;loginScreen()}catch(e){message(safeError(e))}
+ }
+};
+try{await setPersistence(auth,browserLocalPersistence);onAuthStateChanged(auth,u=>{if(u){if(!ready||current?.uid!==u.uid)accountInit(u)}else{booting=false;loginScreen()}})}
+catch(e){show('<div class="panel"><h2>ログイン機能を起動できません</h2><p>通信状況を確認して再読み込みしてください。端末内のデータは削除していません。</p></div>');console.error(e)}
 </script>
 </body>
 </html>
