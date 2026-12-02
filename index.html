@@ -110,7 +110,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 <main id="app" tabindex="-1"></main>
 <div id="net2136" role="status" aria-live="polite" hidden></div>
 <button id="top2136" type="button" aria-label="ページの先頭に戻る" title="ページの先頭に戻る" hidden>↑</button>
-<footer>釣具なび（TACKLE NAVI） | Ver. 2.13.7.1</footer>
+<footer>釣具なび（TACKLE NAVI） | Ver. 2.13.8</footer>
 <script>
 const app=document.getElementById('app');
 let planData={};
@@ -4084,12 +4084,50 @@ show=function(html){
  harden();
 })();
 const homeBefore2136=home;
-home=function(){homeBefore2136();const f=document.querySelector('footer');if(f)f.textContent='釣具なび（TACKLE NAVI） | Ver. 2.13.7.1';};
+home=function(){homeBefore2136();const f=document.querySelector('footer');if(f)f.textContent='釣具なび（TACKLE NAVI） | Ver. 2.13.8';};
 const settingsBefore2136=settings;
-settings=function(){settingsBefore2136();app.querySelectorAll('p').forEach(el=>{if(/^バージョン\s/.test(el.textContent.trim()))el.textContent='バージョン 2.13.7.1';});};
+settings=function(){settingsBefore2136();app.querySelectorAll('p').forEach(el=>{if(/^バージョン\s/.test(el.textContent.trim()))el.textContent='バージョン 2.13.8';});};
+
+
+/* Ver.2.13.8: ショア／オフショア分類。既存の釣法・保存データは変更しない。 */
+const placeBefore2138=placeScreen;
+placeScreen=function(){
+ placeBefore2138();
+ if(planData.type!=='海釣り')return;
+ const menu=app.querySelector('.menu');
+ if(!menu)return;
+ const buttons=[...menu.querySelectorAll('button.tile')];
+ if(!buttons.length)return;
+ const shore=[],offshore=[],other=[];
+ for(const b of buttons){
+  const label=b.textContent.trim().replace(/^[^\p{L}\p{N}]+/u,'').trim();
+  if(label==='船')offshore.push(b);
+  else if(['堤防','漁港','磯','砂浜','サーフ','河口'].includes(label))shore.push(b);
+  else other.push(b);
+ }
+ if(!shore.length&&!offshore.length)return;
+ const method=planData.method||'';
+ const isBoat=/^(船|SLJ$|タイラバ$|イカメタル$|ティップラン$|バチコン$|スロージギング$|ひとつテンヤ$|タチウオテンヤ$)/.test(method);
+ const isShore=/^(ショア|ライトショア|エギング$|アジング$|メバリング$|チニング$|穴釣り$|投げ釣り$|フカセ釣り$)/.test(method);
+ const heading=(icon,title,desc,arr)=>{
+  if(!arr.length)return;
+  const section=document.createElement('section');section.className='shore2138';
+  const h=document.createElement('h3');h.textContent=icon+' '+title;section.appendChild(h);
+  const p=document.createElement('p');p.textContent=desc;section.appendChild(p);
+  const grid=document.createElement('div');grid.className='menu';arr.forEach(b=>grid.appendChild(b));section.appendChild(grid);
+  menu.parentNode.insertBefore(section,menu);
+ };
+ heading('🏝️','ショア（岸釣り）','陸から釣る：堤防・漁港・磯・砂浜',shore);
+ heading('🚤','オフショア（船釣り）','船に乗って釣る：SLJはスーパーライトジギングです',offshore);
+ if(other.length)heading('📍','その他の釣り場','釣り場を選択してください',other);
+ menu.remove();
+ const h=app.querySelector('h2');
+ if(h)h.insertAdjacentHTML('afterend','<p class="shore2138note">釣り場を選択してください。ショア＝岸釣り、オフショア＝船釣りです。</p>');
+};
 
 </script>
 
+<style id="shore2138style">.shore2138{border:1px solid var(--line,#d5e1e8);border-radius:14px;padding:14px;margin:14px 0;background:rgba(115,171,203,.07)}.shore2138 h3{margin:0 0 6px;font-size:1.1rem}.shore2138 p,.shore2138note{font-size:.9rem;line-height:1.6;color:var(--muted,#536675);margin:0 0 10px}.shore2138 .menu{margin-top:8px}</style>
 <style id="usability2136">
 /* 小画面での操作性と読みやすさ。既存の配色と画面構成は維持。 */
 html{scroll-padding-top:12px}
